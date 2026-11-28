@@ -11,6 +11,10 @@ const RETRY_MS = 2_000;
 /** Base58 sin cero, O, I ni l. Una firma son 64 bytes, unos 86 u 88 caracteres. */
 const SIGNATURE_SHAPE = /^[1-9A-HJ-NP-Za-km-z]{80,90}$/;
 
+// BigInt(0) y no 0n: el tsconfig del proyecto compila a ES2017 y ahí los
+// literales BigInt no existen todavia.
+const ZERO = BigInt(0);
+
 export type PaymentCheck = { ok: true } | { ok: false; reason: string };
 
 type VerifyParams = {
@@ -119,7 +123,7 @@ function tokenDeltas(
     accounts.set(row.accountIndex, {
       owner: row.owner,
       pre: BigInt(row.uiTokenAmount.amount),
-      post: 0n,
+      post: ZERO,
     });
   }
   for (const row of post) {
@@ -127,12 +131,12 @@ function tokenDeltas(
     const amount = BigInt(row.uiTokenAmount.amount);
     const found = accounts.get(row.accountIndex);
     if (found) found.post = amount;
-    else accounts.set(row.accountIndex, { owner: row.owner, pre: 0n, post: amount });
+    else accounts.set(row.accountIndex, { owner: row.owner, pre: ZERO, post: amount });
   }
 
   const deltas = new Map<string, bigint>();
   for (const account of accounts.values()) {
-    const previous = deltas.get(account.owner) ?? 0n;
+    const previous = deltas.get(account.owner) ?? ZERO;
     deltas.set(account.owner, previous + account.post - account.pre);
   }
   return deltas;
