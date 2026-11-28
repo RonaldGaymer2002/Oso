@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --font-headline: var(--font-instrument), "Instrument Sans", sans-serif;
+  --font-body: var(--font-jakarta), "Plus Jakarta Sans", sans-serif;
+  --font-mono: var(--font-red-hat), "Red Hat Mono", ui-monospace, monospace;
+  --color-bone: #f4f1ea;
+  --color-ink: #1c1d19;
+  --color-forest: #1b4332;
+  --color-forest-soft: #e4eee8;
+  --color-forest-ink: #143028;
+  --color-amber: #8a4b08;
+  --color-amber-soft: #f8efd8;
+  --color-amber-ink: #5c3400;
+  --color-line: #ddd8cc;
+  --color-muted: #5c5e57;
+  --color-quiet: #7a7d74;
+  --color-card: #fffcf7;
+  --color-paper: #ebe6dc;
+  --color-danger: #8d2a22;
+}
+
+html {
+  background: #f4f1ea;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    linear-gradient(180deg, rgba(255, 252, 247, 0.7), transparent 280px),
+    #f4f1ea;
+  color: #1c1d19;
+  font-family: var(--font-body);
+}
+
+::selection {
+  background: #e4eee8;
+}
+
+input,
+button {
+  font: inherit;
+}

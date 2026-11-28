@@ -1,0 +1,134 @@
+import { NextResponse } from "next/server";
+import { notifyN8n } from "@/lib/n8n";
+import { currentPerson } from "@/lib/session";
+import { readStore, updateStore } from "@/lib/store";
+import type { Ficha } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const fichas = readStore().fichas;
+  return NextResponse.json({ ok: true, fichas });
+}
+
+async function readListing(url: string) {
+  if (!process.env.FIRECRAWL_API_KEY) return null;
+  const response = await fetch("https://api.firecrawl.dev/v2/scrape", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ url, formats: ["markdown"] }),
+  });
+  if (!response.ok) return null;
+  const payload = (await response.json()) as {
+    data?: { markdown?: string };
+    markdown?: string;
+  };
+  const markdown = payload.data?.markdown ?? payload.markdown ?? "";
+  const title = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
+  const price = markdown.match(/(\d{1,3}(?:\.\d{3})+|\d{3,6})\s*bs/i)?.[1];
+  return {
+    titulo: title,
+    detalle: "Publicación leída",
+    precioBs: price ? Number(price.replace(/\./g, "")) : undefined,
+    senaUsdc: 50,
+    imageUrl: "",
+  };
+}
+
+export async function POST(request: Request) {
+  const seller = await currentPerson();
+  if (!seller?.verified || seller.role !== "vendedor") {
+    return NextResponse.json(
+      { ok: false, reason: "El vendedor tiene que verificar su carnet antes de publicar." },
+      { status: 401 },
+    );
+  }
+
+  const body = (await request.json()) as {
+    origin?: "enlace" | "directo";
+    url?: string;
+    title?: string;
+    detail?: string;
+    priceBs?: number;
+    depositUsdc?: number;
+    imageUrl?: string;
+  };
+
+  let title = body.title?.trim() ?? "";
+  let detail = body.detail?.trim() ?? "";
+  let priceBs = Number(body.priceBs);
+  let depositUsdc = Number(body.depositUsdc);
+  let imageUrl = body.imageUrl?.trim() ?? "";
+  const url = body.url?.trim() ?? "";
+  const origin = body.origin === "enlace" ? "enlace" : "directo";
+
+  if (origin === "enlace") {
+    if (!url) {
+      return NextResponse.json({ ok: false, reason: "Falta el enlace." }, { status: 400 });
+    }
+    const read = await readListing(url);
+    title = read?.titulo?.trim() || title;
+    detail = read?.detalle?.trim() || detail || "Publicación";
+    priceBs = read?.precioBs || priceBs;
+    depositUsdc = read?.senaUsdc || depositUsdc || 50;
+    imageUrl = read?.imageUrl || imageUrl;
+    if (!title || !priceBs) {
+      return NextResponse.json(
+        {
+          ok: false,
+          reason: "No pude leer esa publicación. Complétala en Oso, sin el enlace.",
+        },
+        { status: 422 },
+      );
+    }
+  }
+
+  if (!title || !detail || !priceBs || !depositUsdc) {
+    return NextResponse.json(
+      { ok: false, reason: "Faltan título, detalle, precio o seña." },
+      { status: 400 },
+    );
+  }
+
+  const ficha = await updateStore((store) => {
+    const created: Ficha = {
+      id: crypto.randomUUID(),
+      code: `EXP-${new Date().getFullYear()}-${String(store.fichas.length + 1).padStart(3, "0")}`,
+      title,
+      detail,
+      priceBs,
+      depositUsdc,
+      origin,
+      url,
+      imageUrl,
+      sellerId: seller.id,
+      sellerName: seller.fullName,
+      buyerId: "",
+      buyerName: "",
+      status: "publicada",
+      createdAt: new Date().toISOString(),
+    };
+    store.fichas.push(created);
+    return created;
+  });
+
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const proto = request.headers.get("x-forwarded-proto") ?? "http";
+  const publicUrl = host ? `${proto}://${host}/ficha/${ficha.id}` : `/ficha/${ficha.id}`;
+  await notifyN8n("publicar", {
+    origen: ficha.origin,
+    ficha: ficha.id,
+    titulo: ficha.title,
+    detalle: ficha.detail,
+    precioBs: ficha.priceBs,
+    senaUsdc: ficha.depositUsdc,
+    cliente: ficha.sellerName,
+    enlacePublico: publicUrl,
+    enlaceOriginal: ficha.url,
+  });
+
+  return NextResponse.json({ ok: true, ficha });
+}
