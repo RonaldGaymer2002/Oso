@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readPriceBs, readTitle } from "@/lib/listing";
 import { notifyN8n } from "@/lib/n8n";
 import { currentPerson } from "@/lib/session";
 import { readStore, updateStore } from "@/lib/store";
@@ -43,15 +44,9 @@ async function readListing(url: string) {
     markdown?: string;
   };
   const markdown = payload.data?.markdown ?? payload.markdown ?? "";
-  const title = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
-  // Bolivia escribe la moneda adelante: "Bs23.499,00", "Bs. 1.200", "Bs 850".
-  // El punto separa miles y la coma los centavos, que quedan fuera de la captura.
-  // Se acepta el otro orden, "1200 Bs", que también se ve en los anuncios.
-  const priceMatch = markdown.match(
-    /\bbs\.?\s*(\d{1,3}(?:\.\d{3})+|\d{3,7})(?:,\d{2})?|(\d{1,3}(?:\.\d{3})+|\d{3,7})(?:,\d{2})?\s*bs\b/i,
-  );
-  const price = priceMatch?.[1] ?? priceMatch?.[2];
-  if (!title || !price) {
+  const title = readTitle(markdown);
+  const priceBs = readPriceBs(markdown);
+  if (!title || priceBs === undefined) {
     // Firecrawl trajo la página, pero el título sale de un encabezado "# " y el
     // precio de un número junto a "Bs". Sin eso no hay ficha que armar, así
     // que dejamos dicho qué llegó y qué faltó.
@@ -61,7 +56,7 @@ async function readListing(url: string) {
         url,
         caracteres: markdown.length,
         titulo: title ?? null,
-        precioBs: price ?? null,
+        precioBs: priceBs ?? null,
         inicio: markdown.slice(0, 200),
       }),
     );
@@ -69,7 +64,7 @@ async function readListing(url: string) {
   return {
     titulo: title,
     detalle: "Publicación leída",
-    precioBs: price ? Number(price.replace(/\./g, "")) : undefined,
+    precioBs: priceBs,
     senaUsdc: 50,
     imageUrl: "",
   };
