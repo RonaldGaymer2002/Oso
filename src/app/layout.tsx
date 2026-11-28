@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, Plus_Jakarta_Sans, Red_Hat_Mono } from "next/font/google";
+import { PollarGate } from "@/components/pollar";
 import "./globals.css";
 
 const instrument = Instrument_Sans({
@@ -36,7 +37,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className={`${instrument.variable} ${jakarta.variable} ${mono.variable} antialiased`}>
-        {children}
+        <PollarGate>{children}</PollarGate>
       </body>
     </html>
   );
