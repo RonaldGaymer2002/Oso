@@ -60,7 +60,7 @@ En el comercio informal y P2P (Facebook Marketplace, grupos de clasificados, etc
 │   - /api/verificar (Contraste de identidad y creación de persona)      │
 │   - /api/session (Estado de la sesión autenticada)                     │
 │   - /api/fichas (Listado y creación con scraping de listings)          │
-│   - /api/fichas/[id]/reservar (Validación de partes y retención)       │
+│   - /api/fichas/[id]/reservar (GET valida; POST verifica y retiene)    │
 │   - /api/fichas/[id]/cerrar (Resolución: cumplida o devuelta)          │
 └──────────────┬───────────────────┬───────────────────┬─────────────────┘
                │                   │                   │
@@ -119,14 +119,18 @@ Oso/
 │   ├── components/                  # Componentes de UI reutilizables
 │   │   ├── enter.tsx                # Animación de entrada fluida con Motion
 │   │   ├── mark.tsx                 # Isotipo y marca visual del oso
+│   │   ├── pollar.tsx               # PollarProvider, y el sitio sigue abriendo sin clave
 │   │   ├── shell.tsx                # Contenedor estándar con header y banner de sesión
 │   │   └── voice.tsx                # Reproduce el MP3 que devuelven Reservar y Cerrar
 │   ├── lib/                         # Núcleo de lógica y dominio
 │   │   ├── n8n.ts                   # Notificaciones hacia flujos de automatización
+│   │   ├── reserva.ts               # Reglas para reservar, compartidas por el GET y el POST
 │   │   ├── segip.ts                 # Contraste de C.I., fechas y validación de edad
 │   │   ├── session.ts               # Manejo de cookies seguras de identidad
+│   │   ├── solana.ts                # Verifica el pago en la cadena (solo servidor)
 │   │   ├── store.ts                 # Driver de SQLite (DatabaseSync) y transacciones
-│   │   └── types.ts                 # Modelos de dominio tipados (Person, Ficha, Role, etc.)
+│   │   ├── types.ts                 # Modelos de dominio tipados (Person, Ficha, Role, etc.)
+│   │   └── usdc.ts                  # Montos y enlace al explorer, sin dependencias
 │   └── types/                       # Declaraciones auxiliares de TypeScript
 ├── public/                          # Recursos estáticos (SVG, iconos)
 ├── .env.example                     # Plantilla de variables de entorno requeridas
@@ -147,14 +151,72 @@ Crea un archivo `.env` en la raíz basado en `.env.example`:
 DIDIT_API_KEY=
 VERIFIK_API_KEY=
 
-# Extracción Inteligente de Publicaciones
+# Extracción Inteligente de Publicaciones.
+# Va en .env.local y en Vercel. Sin ella, publicar por enlace devuelve 422 y
+# hay que llenar el formulario «En Oso». Consíguela en firecrawl.dev.
 FIRECRAWL_API_KEY=
 
 # Webhooks de Orquestación n8n
 N8N_PUBLICAR_URL=
 N8N_RESERVAR_URL=
 N8N_CERRAR_URL=
+
+# Pago de la seña en USDC sobre Solana devnet (ver «Pagos con Pollar»)
+NEXT_PUBLIC_POLLAR_API_KEY=
+NEXT_PUBLIC_SOLANA_USDC_MINT=
+NEXT_PUBLIC_OSO_ESCROW_ADDRESS=
+SOLANA_RPC_URL=
 ```
+
+---
+
+## 💸 Pagos con Pollar
+
+La seña se cobra en **USDC sobre Solana devnet** con el login y la wallet de
+[Pollar](https://pollar.xyz). En el panel de Pollar hay que activar **Solana** y **USDC**:
+si el cobro cae en Stellar, no cuenta.
+
+### Variables
+
+| Variable | Para qué sirve |
+| --- | --- |
+| `NEXT_PUBLIC_POLLAR_API_KEY` | Clave pública de la app en el panel de Pollar. Sin ella el sitio abre igual y la página de pago avisa «Pollar no está configurado». |
+| `NEXT_PUBLIC_SOLANA_USDC_MINT` | Mint de USDC en devnet. El de Circle es `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`. |
+| `NEXT_PUBLIC_OSO_ESCROW_ADDRESS` | Dirección que recibe la seña. Hoy es una wallet devnet del equipo; la va a definir el programa en Rust. |
+| `SOLANA_RPC_URL` | RPC con el que el servidor verifica el pago. Por defecto `https://api.devnet.solana.com`. |
+
+Las tres primeras llevan el prefijo `NEXT_PUBLIC_` porque el navegador también las
+necesita. En Pollar, «testnet» equivale a devnet en Solana.
+
+### Cómo funciona el cobro
+
+1. La página pide `GET /api/fichas/[id]/reservar`, que solo valida. Así nadie paga
+   una ficha que después no puede reservar.
+2. `sendPayment` con `chain: 'SOLANA'` transfiere `depositUsdc` en unidades base
+   (USDC tiene seis decimales, así que 50 USDC son `"50000000"`) hacia la bóveda.
+   Las wallets que gestiona Pollar solo transfieren, no llaman a un programa propio:
+   por eso el pago va a una dirección y el servidor lo verifica aparte.
+3. `POST /api/fichas/[id]/reservar` recibe la firma y la wallet, y con
+   `getParsedTransaction` exige tres cosas en la cadena antes de tocar la base:
+   que la transacción no haya fallado, que el saldo de USDC de la bóveda **suba
+   exactamente** la seña, y que el de la wallet que pagó **baje ese mismo monto**.
+   Reintenta cada 2 s hasta 30 s, porque Pollar devuelve antes de que el RPC
+   tenga la transacción confirmada.
+4. Recién si todo cuadra la ficha pasa a `reservada`, con `buyerWallet` y
+   `paymentTx` guardados. El expediente muestra el enlace al explorer de devnet.
+
+Una firma que ya pagó otra ficha devuelve **409**. Una que no se puede verificar
+devuelve **402** con el motivo: «No encontramos el pago en Solana», «El monto no
+coincide con la seña de esta ficha», y así.
+
+### USDC de devnet para probar
+
+Pide USDC de prueba en **[faucet.circle.com](https://faucet.circle.com)**: elige
+Solana Devnet y pega la dirección de tu wallet Solana de Pollar, la que la página
+de pago muestra abreviada. El faucet entrega 10 USDC por pedido, así que conviene
+publicar fichas con señas chicas para las pruebas. Para el gas hacen falta unos
+SOL de devnet, de `solana airdrop 1 <wallet> --url devnet` o de
+[faucet.solana.com](https://faucet.solana.com).
 
 ---
 
@@ -214,6 +276,8 @@ Datos de prueba, sin complemento: Carlos Mendoza, carnet `4829156`, nacimiento `
 **Pollar.** El botón «Pagar seña», en `src/app/pagar/[id]/page.tsx`, llama a `src/app/api/fichas/[id]/reservar/route.ts`. Esa ruta solo pasa la ficha a `reservada`. Hay que cobrar `depositUsdc` en USDC sobre Solana, con login y wallet de Pollar, y guardar la firma de la transacción antes de cambiar el estado. En el panel de Pollar activen Solana y USDC. Si el cobro cae en Stellar, ese premio no cuenta. Dejen la verificación del carnet y el aviso a n8n.
 
 **Firecrawl.** En `src/app/api/fichas/route.ts`, la función `readListing` ya llama a `https://api.firecrawl.dev/v2/scrape`. Falta poner `FIRECRAWL_API_KEY` en `.env.local` y en Vercel, y probar un post público de Facebook o Instagram. Sin esa clave, la publicación se hace con el formulario «En Oso».
+
+> **Hecho.** El cobro con Pollar y la verificación en Solana están en la rama `mirko/pollar-firecrawl`; los detalles están arriba, en «Pagos con Pollar». Firecrawl ahora registra el status y el cuerpo de la respuesta cuando falla, así que se sabe por qué. Instagram y Facebook suelen responder «This website is no longer supported», y ahí el 422 de «Complétala en Oso, sin el enlace» es la respuesta correcta.
 
 ### Compañero 2: programa en Rust
 
