@@ -12,6 +12,9 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@pollar/core": "^0.12.0",
+    "@pollar/react": "^0.12.0",
+    "@solana/web3.js": "^3.2.1",
     "motion": "^14.14.0",
     "next": "15.5.29",
     "react": "19.1.0",
