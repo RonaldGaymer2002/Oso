@@ -23,3 +23,18 @@ export function readPriceBs(markdown: string): number | undefined {
   const value = Number(digits.replace(/\./g, ""));
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
+
+/** La seña por defecto, cuando el vendedor no eligió una. */
+export const DEFAULT_DEPOSIT_USDC = 50;
+
+/**
+ * La seña que eligió el vendedor gana sobre el valor por defecto. Firecrawl no
+ * lee la seña de la página, porque no está ahí: no hay dato extraído que deba
+ * pisar lo que el vendedor escribió, a diferencia del título o el precio.
+ *
+ * Importa para probar en devnet: el faucet de Circle da 10 USDC por pedido, y
+ * con la seña fija en 50 no se podía publicar por enlace una ficha barata.
+ */
+export function chooseDepositUsdc(chosen: number): number {
+  return Number.isFinite(chosen) && chosen > 0 ? chosen : DEFAULT_DEPOSIT_USDC;
+}

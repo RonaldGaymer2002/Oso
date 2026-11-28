@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readPriceBs, readTitle } from "./listing";
+import { chooseDepositUsdc, DEFAULT_DEPOSIT_USDC, readPriceBs, readTitle } from "./listing";
 
 describe("readTitle", () => {
   it("toma el primer encabezado de nivel uno", () => {
@@ -79,5 +79,31 @@ describe("readPriceBs sobre un fragmento real de multicenter.com", () => {
   it("saca titulo y precio como los guardo la app", () => {
     expect(readTitle(real)).toBe("Maquina de Panini");
     expect(readPriceBs(real)).toBe(359);
+  });
+});
+
+describe("chooseDepositUsdc", () => {
+  it("respeta la seña que eligió el vendedor", () => {
+    expect(chooseDepositUsdc(2)).toBe(2);
+    expect(chooseDepositUsdc(120)).toBe(120);
+  });
+
+  it("acepta una seña con centavos, que es la que cabe en el faucet", () => {
+    expect(chooseDepositUsdc(1.5)).toBe(1.5);
+  });
+
+  it("cae en 50 cuando el formulario no mandó seña", () => {
+    // Number(undefined) da NaN, que es como llega del body sin el campo.
+    expect(chooseDepositUsdc(Number(undefined))).toBe(DEFAULT_DEPOSIT_USDC);
+    expect(chooseDepositUsdc(NaN)).toBe(50);
+  });
+
+  it("no acepta cero ni negativos: serian una ficha sin seña", () => {
+    expect(chooseDepositUsdc(0)).toBe(50);
+    expect(chooseDepositUsdc(-10)).toBe(50);
+  });
+
+  it("no acepta Infinity", () => {
+    expect(chooseDepositUsdc(Infinity)).toBe(50);
   });
 });

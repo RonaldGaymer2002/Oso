@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readPriceBs, readTitle } from "@/lib/listing";
+import { chooseDepositUsdc, readPriceBs, readTitle } from "@/lib/listing";
 import { notifyN8n } from "@/lib/n8n";
 import { currentPerson } from "@/lib/session";
 import { readStore, updateStore } from "@/lib/store";
@@ -65,7 +65,6 @@ async function readListing(url: string) {
     titulo: title,
     detalle: "Publicación leída",
     precioBs: priceBs,
-    senaUsdc: 50,
     imageUrl: "",
   };
 }
@@ -105,7 +104,8 @@ export async function POST(request: Request) {
     title = read?.titulo?.trim() || title;
     detail = read?.detalle?.trim() || detail || "Publicación";
     priceBs = read?.precioBs || priceBs;
-    depositUsdc = read?.senaUsdc || depositUsdc || 50;
+    // La sena la elige el vendedor; no hay nada que leer de la pagina.
+    depositUsdc = chooseDepositUsdc(depositUsdc);
     imageUrl = read?.imageUrl || imageUrl;
     if (!title || !priceBs) {
       return NextResponse.json(
