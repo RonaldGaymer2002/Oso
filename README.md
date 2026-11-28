@@ -1,36 +1,194 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Oso 🐻 — Cierra el trato sin soltar el dinero
 
-## Getting Started
+> **Proyecto desarrollado por el equipo ArquiSoft en la Hackathon Dev3Pack 2026.**
 
-First, run the development server:
+Plataforma de **custodia digital (escrow) y verificación de identidad boliviana** para transacciones seguras entre particulares (P2P). Permite pactar ventas de bienes o servicios con precios referenciales en Bolivianos (Bs) y retener señas en **USDC**, liberando los fondos únicamente cuando ambas partes confirman la entrega del trato.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## 🧭 ¿Qué problema resuelve?
+
+En el comercio informal y P2P (Facebook Marketplace, grupos de clasificados, etc.) abundan dos riesgos críticos:
+1. **El fraude de la seña anticipada**: El comprador transfiere un adelanto y el vendedor desaparece.
+2. **La suplantación de identidad y el anonimato**: Ambas partes operan sin certeza de con quién están negociando.
+
+**Oso** elimina la desconfianza:
+- **Verificación obligatoria de carnet**: Tanto vendedor como comprador contrastan sus datos oficiales antes de interactuar.
+- **Seña retenida en custodia**: El comprador deposita la garantía (USDC). El vendedor sabe que el dinero está asegurado, pero **no puede cobrarlo** hasta cumplir.
+- **Cierre por expediente auditado**: Solo el comprador puede liberar los fondos al recibir a conformidad, o se revierte la seña si el trato no se concreta.
+
+---
+
+## 🔬 Radiografía del Proyecto
+
+### 1. Flujo Integral de un Trato (Máquina de Estados)
+
+```
+[Vendedor] Verificación CI ──► [Publicar Ficha] (Directa o vía enlace Firecrawl)
+                                       │
+                                       ▼ (Estado: "publicada")
+[Comprador] Verificación CI ─► [Reservar / Retener Seña] (USDC en custodia)
+                                       │
+                                       ▼ (Estado: "reservada")
+                        ┌──────────────┴──────────────┐
+                        ▼                             ▼
+                [Confirmar Entrega]           [Cancelar / Devolver]
+                (Estado: "cumplida")          (Estado: "devuelta")
+                        │                             │
+                        └───────► Expediente ◄────────┘
+                                (Auditoría Final)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Capas de la Arquitectura
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                          CAPA DE PRESENTACIÓN                          │
+│   Next.js 15 (App Router) + React 19 + Tailwind CSS v4 + Motion UI     │
+│   - / (Home: Selección de Rol)                                         │
+│   - /identidad (Validación de C.I., fecha y complemento)               │
+│   - /publicar (Formulario directo o scraping vía enlace)               │
+│   - /mercado (Exploración pública de fichas disponibles)               │
+│   - /ficha/[id] (Ficha pública compartible con botón de reserva)       │
+│   - /pagar/[id] (Retención formal de la seña)                          │
+│   - /expediente/[id] (Panel de seguimiento y resolución de custodia)   │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │
+┌──────────────────────────────────▼─────────────────────────────────────┐
+│                       CAPA DE SERVICIOS Y NEGOCIO                      │
+│   Route Handlers (API REST en /src/app/api) + Cookies de Sesión        │
+│   - /api/verificar (Contraste de identidad y creación de persona)      │
+│   - /api/session (Estado de la sesión autenticada)                     │
+│   - /api/fichas (Listado y creación con scraping de listings)          │
+│   - /api/fichas/[id]/reservar (Validación de partes y retención)       │
+│   - /api/fichas/[id]/cerrar (Resolución: cumplida o devuelta)          │
+└──────────────┬───────────────────┬───────────────────┬─────────────────┘
+               │                   │                   │
+┌──────────────▼──────┐  ┌─────────▼────────┐  ┌───────▼─────────────────┐
+│ INTEGRACIONES CI    │  │  INGESTA INTEL.  │  │ ORQUESTACIÓN EXTERNA    │
+│ - Didit API (v3)    │  │  - Firecrawl v2  │  │ - n8n Webhooks          │
+│ - Verifik API (v2)  │  │    Scraping auto │  │   (publicar, reservar,  │
+│ - Fallback local    │  │    de anuncios   │  │    cerrar trato)        │
+│   (Padrón Bolivia)  │  │                  │  │                         │
+└──────────────┬──────┘  └──────────────────┘  └─────────────────────────┘
+               │
+┌──────────────▼─────────────────────────────────────────────────────────┐
+│                          CAPA DE PERSISTENCIA                          │
+│   - SQLite Nativo con `node:sqlite` (DatabaseSync)                     │
+│   - Archivo local en /data/oso.db con migraciones automáticas          │
+│   - Migración/Semilla fallback desde /data/store.json                  │
+└────────────────────────────────────────────────────────────────────────┘
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 🛡️ Motor de Identidad y Reglas de Negocio
 
-To learn more about Next.js, take a look at the following resources:
+El módulo `src/lib/segip.ts` implementa una estrategia de contraste en cascada:
+1. **Didit API**: Consulta servicios oficiales de Bolivia (`bol_cedula`) usando credenciales `DIDIT_API_KEY`.
+2. **Verifik API**: Consulta secundaria oficial para CI boliviano con `VERIFIK_API_KEY`.
+3. **Padrón Local de Pruebas**: Base de datos controlada en memoria para testing y demostraciones sin consumo de cuota externa.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Reglas Inviolables de Negocio
+- **Mayoría de edad estricta**: Se rechaza cualquier persona con menos de 18 años calculados a la fecha actual.
+- **Anti-Autotrato**: La misma persona verificada (mismo ID o mismo número de documento) no puede ser simultáneamente vendedor y comprador en un expediente.
+- **Roles inmutables por sesión**: Un carnet verificado en un rol no puede usurpar el rol contrario en la misma transacción.
+- **Exclusividad de liberación**: Solo el comprador que retuvo la seña tiene la autoridad de marcar el trato como **cumplido** para liberar el dinero.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## 🗂️ Estructura del Código
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```text
+Oso/
+├── src/
+│   ├── app/                         # Enrutamiento App Router de Next.js
+│   │   ├── api/                     # Backend: endpoints REST
+│   │   │   ├── fichas/              # CRUD de fichas y sub-rutas /reservar y /cerrar
+│   │   │   ├── session/             # Consulta de identidad de sesión
+│   │   │   └── verificar/           # Contraste de documento contra Segip/Didit
+│   │   ├── expediente/[id]/         # Vista del estado de custodia y resolución
+│   │   ├── ficha/[id]/              # Vista detallada de la oferta comercial
+│   │   ├── identidad/               # Formulario de verificación de C.I.
+│   │   ├── mercado/                 # Catálogo público de fichas activas
+│   │   ├── pagar/[id]/              # Pantalla de compromiso y depósito de seña
+│   │   ├── publicar/                # Formulario de venta (manual o por URL externa)
+│   │   ├── globals.css              # Configuración de estilos globales y variables
+│   │   ├── layout.tsx               # Layout raíz de la aplicación
+│   │   └── page.tsx                 # Landing page con selector de rol
+│   ├── components/                  # Componentes de UI reutilizables
+│   │   ├── enter.tsx                # Animación de entrada fluida con Motion
+│   │   ├── mark.tsx                 # Isotipo y marca visual del oso
+│   │   └── shell.tsx                # Contenedor estándar con header y banner de sesión
+│   ├── lib/                         # Núcleo de lógica y dominio
+│   │   ├── n8n.ts                   # Notificaciones hacia flujos de automatización
+│   │   ├── segip.ts                 # Contraste de C.I., fechas y validación de edad
+│   │   ├── session.ts               # Manejo de cookies seguras de identidad
+│   │   ├── store.ts                 # Driver de SQLite (DatabaseSync) y transacciones
+│   │   └── types.ts                 # Modelos de dominio tipados (Person, Ficha, Role, etc.)
+│   └── types/                       # Declaraciones auxiliares de TypeScript
+├── public/                          # Recursos estáticos (SVG, iconos)
+├── .env.example                     # Plantilla de variables de entorno requeridas
+├── next.config.ts                   # Configuración del compilador Next.js
+├── package.json                     # Dependencias y scripts de ejecución
+├── postcss.config.mjs               # Configuración de PostCSS para Tailwind v4
+└── tsconfig.json                    # Configuración estricta de TypeScript
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## ⚙️ Variables de Entorno
+
+Crea un archivo `.env` en la raíz basado en `.env.example`:
+
+```bash
+# Integraciones de Validación de Identidad (Opcionales para dev local, usan mock de padrón si están vacías)
+DIDIT_API_KEY=
+VERIFIK_API_KEY=
+
+# Extracción Inteligente de Publicaciones
+FIRECRAWL_API_KEY=
+
+# Webhooks de Orquestación n8n
+N8N_PUBLICAR_URL=
+N8N_RESERVAR_URL=
+N8N_CERRAR_URL=
+```
+
+---
+
+## 🚀 Instalación y Puesta en Marcha
+
+### Prerrequisitos
+- **Node.js**: v20+ o superior (requerido para soporte de `node:sqlite`).
+- **npm**, **pnpm** o **yarn**.
+
+### Pasos
+
+1. **Clonar e instalar dependencias**:
+   ```bash
+   npm install
+   ```
+
+2. **Configurar el entorno**:
+   ```bash
+   cp .env.example .env
+   ```
+
+3. **Iniciar en modo desarrollo (con Turbopack)**:
+   ```bash
+   npm run dev
+   ```
+   Abre [http://localhost:3000](http://localhost:3000) en el navegador.
+
+4. **Compilación para producción**:
+   ```bash
+   npm run build
+   npm run start
+   ```
+
+---
+
+## 👥 Equipo de Desarrollo
+
+Proyecto ideado, diseñado y construido por **ArquiSoft** durante la **Hackathon Dev3Pack 2026**.
