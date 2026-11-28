@@ -36,5 +36,8 @@ export function checkReserva(store: Store, id: string, buyer: Person | null): Re
 
 /** Una firma de Solana paga una sola seña: nadie la reusa en otra ficha. */
 export function signatureTaken(store: Store, signature: string, id: string): boolean {
+  // Una firma vacía no es una firma usada. La ruta ya responde 400 antes de
+  // llegar acá, pero sin esta guarda cualquier ficha sin pagar daría positivo.
+  if (!signature) return false;
   return store.fichas.some((ficha) => ficha.paymentTx === signature && ficha.id !== id);
 }
