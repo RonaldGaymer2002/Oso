@@ -12,16 +12,32 @@ export async function GET() {
 }
 
 async function readListing(url: string) {
-  if (!process.env.FIRECRAWL_API_KEY) return null;
-  const response = await fetch("https://api.firecrawl.dev/v2/scrape", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ url, formats: ["markdown"] }),
-  });
-  if (!response.ok) return null;
+  if (!process.env.FIRECRAWL_API_KEY) {
+    console.error("Firecrawl: falta FIRECRAWL_API_KEY, la ficha se completa a mano");
+    return null;
+  }
+  let response: Response;
+  try {
+    response = await fetch("https://api.firecrawl.dev/v2/scrape", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ url, formats: ["markdown"] }),
+    });
+  } catch (thrown) {
+    console.error("Firecrawl: no se pudo llamar a la API", thrown);
+    return null;
+  }
+  if (!response.ok) {
+    // El cuerpo dice el motivo. Instagram y Facebook suelen volver
+    // "This website is no longer supported": ahí el 422 de abajo es correcto.
+    // Nunca registramos la clave, solo va en el header.
+    const detail = await response.text().catch(() => "");
+    console.error("Firecrawl respondió", response.status, response.statusText, detail.slice(0, 600));
+    return null;
+  }
   const payload = (await response.json()) as {
     data?: { markdown?: string };
     markdown?: string;
@@ -108,6 +124,8 @@ export async function POST(request: Request) {
       sellerName: seller.fullName,
       buyerId: "",
       buyerName: "",
+      buyerWallet: "",
+      paymentTx: "",
       status: "publicada",
       createdAt: new Date().toISOString(),
     };

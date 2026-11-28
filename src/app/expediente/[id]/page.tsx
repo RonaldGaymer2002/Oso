@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { primeVoice, speak, Voice } from "@/components/voice";
 import type { DealStatus, Ficha, SessionPerson } from "@/lib/types";
+import { explorerTx } from "@/lib/usdc";
 
 const steps: DealStatus[] = ["publicada", "reservada", "cumplida", "devuelta"];
 
@@ -124,7 +125,20 @@ export default function ExpedientePage() {
           label="Comprador"
           value={ficha.buyerName ? `${ficha.buyerName} verificado` : "Todavía no reserva"}
         />
-        <Line label="Seña" value={`${ficha.depositUsdc} USDC`} last />
+        <Line label="Seña" value={`${ficha.depositUsdc} USDC`} last={!ficha.paymentTx} />
+        {ficha.paymentTx ? (
+          <div className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <span className="shrink-0 text-sm text-muted">Pago</span>
+            <a
+              href={explorerTx(ficha.paymentTx)}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[15px] font-semibold text-forest underline break-words sm:text-right"
+            >
+              Ver pago en Solana Explorer
+            </a>
+          </div>
+        ) : null}
       </article>
 
       {done ? (
