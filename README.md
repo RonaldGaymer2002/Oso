@@ -170,6 +170,45 @@ SOLANA_RPC_URL=
 
 ---
 
+## 🔗 Publicar por enlace con Firecrawl
+
+`readListing`, en `src/app/api/fichas/route.ts`, pide la publicación a
+`https://api.firecrawl.dev/v2/scrape` y saca dos cosas del markdown: el **título**
+de un encabezado `# `, y el **precio** de un número junto a «Bs». Si falta
+cualquiera de las dos, la respuesta es 422 y hay que llenar el formulario «En Oso».
+
+### Qué sitios responden
+
+Probado con la clave real:
+
+| Sitio | Resultado |
+| --- | --- |
+| Páginas de producto normales | Funcionan. De `multicenter.com` salieron título y precio. |
+| Instagram, perfiles y posts | **Funcionan**, HTTP 200. Un post da el título, pero el precio solo sale si está en el texto. |
+| Facebook y Facebook Marketplace | **No funcionan.** HTTP 403, «we do not support this site». |
+| Un enlace que no existe | HTTP 404. |
+
+Facebook está descartado del lado de Firecrawl, así que para Marketplace hay que
+llenar el formulario a mano.
+
+### El formato del precio
+
+Bolivia escribe la moneda adelante, y así vienen las páginas: `Bs359,90`,
+`Bs23.499,00`, `Bs. 1.200`. El punto separa los miles y la coma los centavos, que
+se descartan. Se acepta también `1200 Bs`, que aparece en los anuncios escritos a
+mano. Un `Bs. 0.00` de relleno se ignora, porque pide al menos tres dígitos.
+
+### Cuando falla, el log lo dice
+
+Hay dos motivos distintos y cada uno deja su línea, nunca con la clave:
+
+- Firecrawl rechaza el sitio: `Firecrawl respondió 403 Forbidden` con el cuerpo de la respuesta.
+- Firecrawl trae la página pero falta lo que Oso necesita: `Firecrawl leyó la página pero falta lo que Oso necesita` con la URL, el tamaño del markdown, el título, el precio y el inicio del texto.
+
+El segundo es el más común, porque una página puede leerse bien y no tener precio.
+
+---
+
 ## 💸 Pagos con Pollar
 
 La seña se cobra en **USDC sobre Solana devnet** con el login y la wallet de
@@ -277,7 +316,7 @@ Datos de prueba, sin complemento: Carlos Mendoza, carnet `4829156`, nacimiento `
 
 **Firecrawl.** En `src/app/api/fichas/route.ts`, la función `readListing` ya llama a `https://api.firecrawl.dev/v2/scrape`. Falta poner `FIRECRAWL_API_KEY` en `.env.local` y en Vercel, y probar un post público de Facebook o Instagram. Sin esa clave, la publicación se hace con el formulario «En Oso».
 
-> **Hecho.** El cobro con Pollar y la verificación en Solana están en la rama `mirko/pollar-firecrawl`; los detalles están arriba, en «Pagos con Pollar». Firecrawl ahora registra el status y el cuerpo de la respuesta cuando falla, así que se sabe por qué. Instagram y Facebook suelen responder «This website is no longer supported», y ahí el 422 de «Complétala en Oso, sin el enlace» es la respuesta correcta.
+> **Hecho.** El cobro con Pollar y la verificación en Solana están en la rama `mirko/pollar-firecrawl`; los detalles están arriba, en «Pagos con Pollar». Lo que probamos de Firecrawl, con la clave puesta, está en «Publicar por enlace».
 
 ### Compañero 2: programa en Rust
 
