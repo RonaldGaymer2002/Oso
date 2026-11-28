@@ -191,4 +191,9 @@ N8N_CERRAR_URL=
 
 ## 👥 Equipo de Desarrollo
 
-Proyecto ideado, diseñado y construido por **ArquiSoft** durante la **Hackathon Dev3Pack 2026**.
+Proyecto ideado, diseñado y construido por **ArquiSoft** durante la **Hackathon Dev3Pack 2026**:
+
+- **Mirko Baron Vedia**
+- **Tayron David Cuellar Arteaga**
+- **Ronald Augusto Rodriguez Serrano**
+- **Carla Loayza Leiguez**
