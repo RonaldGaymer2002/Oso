@@ -31,8 +31,8 @@ async function readListing(url: string) {
     return null;
   }
   if (!response.ok) {
-    // El cuerpo dice el motivo. Instagram y Facebook suelen volver
-    // "This website is no longer supported": ahí el 422 de abajo es correcto.
+    // El cuerpo dice el motivo. Facebook devuelve 403 con "we do not support
+    // this site", y ahí el 422 de abajo es correcto. Instagram sí funciona.
     // Nunca registramos la clave, solo va en el header.
     const detail = await response.text().catch(() => "");
     console.error("Firecrawl respondió", response.status, response.statusText, detail.slice(0, 600));
@@ -44,7 +44,28 @@ async function readListing(url: string) {
   };
   const markdown = payload.data?.markdown ?? payload.markdown ?? "";
   const title = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
-  const price = markdown.match(/(\d{1,3}(?:\.\d{3})+|\d{3,6})\s*bs/i)?.[1];
+  // Bolivia escribe la moneda adelante: "Bs23.499,00", "Bs. 1.200", "Bs 850".
+  // El punto separa miles y la coma los centavos, que quedan fuera de la captura.
+  // Se acepta el otro orden, "1200 Bs", que también se ve en los anuncios.
+  const priceMatch = markdown.match(
+    /\bbs\.?\s*(\d{1,3}(?:\.\d{3})+|\d{3,7})(?:,\d{2})?|(\d{1,3}(?:\.\d{3})+|\d{3,7})(?:,\d{2})?\s*bs\b/i,
+  );
+  const price = priceMatch?.[1] ?? priceMatch?.[2];
+  if (!title || !price) {
+    // Firecrawl trajo la página, pero el título sale de un encabezado "# " y el
+    // precio de un número junto a "Bs". Sin eso no hay ficha que armar, así
+    // que dejamos dicho qué llegó y qué faltó.
+    console.error(
+      "Firecrawl leyó la página pero falta lo que Oso necesita:",
+      JSON.stringify({
+        url,
+        caracteres: markdown.length,
+        titulo: title ?? null,
+        precioBs: price ?? null,
+        inicio: markdown.slice(0, 200),
+      }),
+    );
+  }
   return {
     titulo: title,
     detalle: "Publicación leída",
