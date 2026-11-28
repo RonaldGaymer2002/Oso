@@ -41,12 +41,17 @@ export async function POST(
       { status: saved.status },
     );
   }
-  await notifyN8n("reservar", {
+  const notice = await notifyN8n("reservar", {
     ficha: saved.ficha.id,
     titulo: saved.ficha.title,
     comprador: saved.ficha.buyerName,
     monto: saved.ficha.depositUsdc,
     estado: "reservada",
   });
-  return NextResponse.json({ ok: true, ficha: saved.ficha });
+  return NextResponse.json({
+    ok: true,
+    ficha: saved.ficha,
+    audio: notice?.audio,
+    mime: notice?.mime,
+  });
 }

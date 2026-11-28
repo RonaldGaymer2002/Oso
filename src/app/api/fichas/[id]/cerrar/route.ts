@@ -43,11 +43,16 @@ export async function POST(
   if ("error" in saved) {
     return NextResponse.json({ ok: false, reason: saved.error }, { status: saved.status });
   }
-  await notifyN8n("cerrar", {
+  const notice = await notifyN8n("cerrar", {
     ficha: saved.ficha.id,
     titulo: saved.ficha.title,
     resultado: saved.ficha.status,
     monto: saved.ficha.depositUsdc,
   });
-  return NextResponse.json({ ok: true, ficha: saved.ficha });
+  return NextResponse.json({
+    ok: true,
+    ficha: saved.ficha,
+    audio: notice?.audio,
+    mime: notice?.mime,
+  });
 }

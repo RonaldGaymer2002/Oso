@@ -50,7 +50,7 @@ function IdentityForm() {
           <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-quiet">
             {role === "vendedor" ? "Vendedor" : "Comprador"}
           </p>
-          <h1 className="mt-2 font-headline text-3xl font-semibold tracking-tight">
+          <h1 className="mt-2 font-headline text-[1.7rem] font-semibold tracking-tight sm:text-3xl">
             Verifica tu carnet
           </h1>
         </div>

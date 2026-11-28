@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
+import { primeVoice, speak, Voice } from "@/components/voice";
 import type { DealStatus, Ficha, SessionPerson } from "@/lib/types";
 
 const steps: DealStatus[] = ["publicada", "reservada", "cumplida", "devuelta"];
@@ -13,6 +14,7 @@ export default function ExpedientePage() {
   const [person, setPerson] = useState<SessionPerson | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [voice, setVoice] = useState<{ audio: string; mime?: string } | null>(null);
 
   function load() {
     fetch(`/api/fichas/${params.id}`)
@@ -29,6 +31,7 @@ export default function ExpedientePage() {
   }, [params.id]);
 
   async function close(resultado: "cumplida" | "devuelta") {
+    primeVoice();
     setPending(true);
     setError("");
     const response = await fetch(`/api/fichas/${params.id}/cerrar`, {
@@ -36,13 +39,23 @@ export default function ExpedientePage() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ resultado }),
     });
-    const payload = (await response.json()) as { ok: boolean; reason?: string; ficha?: Ficha };
+    const payload = (await response.json()) as {
+      ok: boolean;
+      reason?: string;
+      ficha?: Ficha;
+      audio?: string;
+      mime?: string;
+    };
     setPending(false);
     if (!payload.ok || !payload.ficha) {
       setError(payload.reason ?? "No se pudo cerrar.");
       return;
     }
     setFicha(payload.ficha);
+    if (payload.audio) {
+      setVoice({ audio: payload.audio, mime: payload.mime });
+      void speak(payload.audio);
+    }
   }
 
   if (!ficha) {
@@ -65,10 +78,10 @@ export default function ExpedientePage() {
 
   return (
     <Shell>
-      <div className="flex items-end justify-between gap-4">
-        <div>
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
           <h1
-            className={`font-headline text-5xl font-semibold tracking-tight ${
+            className={`font-headline text-4xl font-semibold tracking-tight sm:text-5xl ${
               ficha.status === "reservada" ? "text-amber-ink" : "text-forest"
             }`}
           >
@@ -81,16 +94,16 @@ export default function ExpedientePage() {
             <p className="mt-2 text-[16px]">La seña volvió a quien pagó.</p>
           ) : null}
         </div>
-        <p className="font-mono text-sm text-muted">{ficha.code}</p>
+        <p className="shrink-0 font-mono text-sm text-muted">{ficha.code}</p>
       </div>
 
-      <ol className="mt-8 grid grid-cols-4 gap-3 border border-line bg-card p-4">
+      <ol className="mt-8 grid grid-cols-4 gap-2 border border-line bg-card p-3 sm:gap-3 sm:p-4">
         {steps.map((step) => {
           const active = reached(ficha.status, step);
           return (
             <li key={step}>
               <div className={`h-1.5 ${active ? "bg-forest" : "bg-paper"}`} />
-              <p className={`mt-2 text-[12px] ${active ? "text-forest" : "text-quiet"}`}>
+              <p className={`mt-2 text-[11px] leading-tight sm:text-[12px] ${active ? "text-forest" : "text-quiet"}`}>
                 {step === "publicada"
                   ? "Publicada"
                   : step === "reservada"
@@ -104,7 +117,7 @@ export default function ExpedientePage() {
         })}
       </ol>
 
-      <article className="mt-6 border border-line bg-card px-6">
+      <article className="mt-6 border border-line bg-card px-4 sm:px-6">
         <Line label="Trato" value={ficha.title} />
         <Line label="Vendedor" value={`${ficha.sellerName} verificado`} />
         <Line
@@ -121,7 +134,7 @@ export default function ExpedientePage() {
             : "Entra verificado si vas a revisar este cierre."}
         </p>
       ) : ficha.status === "reservada" ? (
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           {person?.role === "comprador" ? (
             <button
               type="button"
@@ -136,7 +149,7 @@ export default function ExpedientePage() {
             type="button"
             disabled={pending}
             onClick={() => close("devuelta")}
-            className="ml-3 border border-line bg-card px-6 py-3.5 text-[15px] font-semibold disabled:opacity-60"
+            className="border border-line bg-card px-6 py-3.5 text-[15px] font-semibold disabled:opacity-60"
           >
             Devolver seña
           </button>
@@ -145,6 +158,7 @@ export default function ExpedientePage() {
           </p>
         </div>
       ) : null}
+      {voice ? <Voice audio={voice.audio} mime={voice.mime} /> : null}
       {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
     </Shell>
   );
@@ -158,9 +172,11 @@ function reached(status: DealStatus, step: DealStatus) {
 
 function Line({ label, value, last = false }: { label: string; value: string; last?: boolean }) {
   return (
-    <div className={`flex items-center justify-between gap-4 py-4 ${last ? "" : "border-b border-line"}`}>
-      <span className="text-sm text-muted">{label}</span>
-      <span className="text-right text-[15px] font-semibold">{value}</span>
+    <div
+      className={`flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${last ? "" : "border-b border-line"}`}
+    >
+      <span className="shrink-0 text-sm text-muted">{label}</span>
+      <span className="text-[15px] font-semibold break-words sm:text-right">{value}</span>
     </div>
   );
 }

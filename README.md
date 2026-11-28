@@ -119,7 +119,8 @@ Oso/
 │   ├── components/                  # Componentes de UI reutilizables
 │   │   ├── enter.tsx                # Animación de entrada fluida con Motion
 │   │   ├── mark.tsx                 # Isotipo y marca visual del oso
-│   │   └── shell.tsx                # Contenedor estándar con header y banner de sesión
+│   │   ├── shell.tsx                # Contenedor estándar con header y banner de sesión
+│   │   └── voice.tsx                # Reproduce el MP3 que devuelven Reservar y Cerrar
 │   ├── lib/                         # Núcleo de lógica y dominio
 │   │   ├── n8n.ts                   # Notificaciones hacia flujos de automatización
 │   │   ├── segip.ts                 # Contraste de C.I., fechas y validación de edad
@@ -160,7 +161,7 @@ N8N_CERRAR_URL=
 ## 🚀 Instalación y Puesta en Marcha
 
 ### Prerrequisitos
-- **Node.js**: v20+ o superior (requerido para soporte de `node:sqlite`).
+- **Node.js**: v22 (requerido para `node:sqlite`).
 - **npm**, **pnpm** o **yarn**.
 
 ### Pasos
@@ -197,3 +198,23 @@ Proyecto ideado, diseñado y construido por **ArquiSoft** durante la **Hackathon
 - **Tayron David Cuellar Arteaga**
 - **Ronald Augusto Rodriguez Serrano**
 - **Carla Loayza Leiguez**
+
+---
+
+## Lo que falta este fin de semana
+
+Trabajen en una rama propia y abran un pull request hacia `main`. No suban claves ni `.env.local`.
+
+La web ya publica, verifica el carnet con el padrón local, avisa a n8n y reproduce la voz. En Vercel la base SQLite vive en `/tmp`: alcanza para abrir el sitio, y se vacía cuando la función se reinicia. Los tratos que deben quedar están en la copia de n8n hacia Supabase.
+
+Datos de prueba, sin complemento: Carlos Mendoza, carnet `4829156`, nacimiento `08/07/1986`. Ana Flores, carnet `3344556`, nacimiento `19/09/1992`.
+
+### Compañero 1: Pollar y Firecrawl
+
+**Pollar.** El botón «Pagar seña», en `src/app/pagar/[id]/page.tsx`, llama a `src/app/api/fichas/[id]/reservar/route.ts`. Esa ruta solo pasa la ficha a `reservada`. Hay que cobrar `depositUsdc` en USDC sobre Solana, con login y wallet de Pollar, y guardar la firma de la transacción antes de cambiar el estado. En el panel de Pollar activen Solana y USDC. Si el cobro cae en Stellar, ese premio no cuenta. Dejen la verificación del carnet y el aviso a n8n.
+
+**Firecrawl.** En `src/app/api/fichas/route.ts`, la función `readListing` ya llama a `https://api.firecrawl.dev/v2/scrape`. Falta poner `FIRECRAWL_API_KEY` en `.env.local` y en Vercel, y probar un post público de Facebook o Instagram. Sin esa clave, la publicación se hace con el formulario «En Oso».
+
+### Compañero 2: programa en Rust
+
+Programa propio con Anchor, Pinocchio o Rust, desplegado al menos en devnet. Escriban la dirección del programa en este README. El programa retiene la seña y la suelta o la devuelve. En la cadena van la wallet, el nivel y el vencimiento. El número de carnet no va a la cadena, ni como hash. La web todavía no llama a ningún programa: dejen la instrucción lista para que el pago de Pollar la use.

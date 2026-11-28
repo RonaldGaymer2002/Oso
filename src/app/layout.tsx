@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, Plus_Jakarta_Sans, Red_Hat_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -20,6 +20,12 @@ const mono = Red_Hat_Mono({
 export const metadata: Metadata = {
   title: "Oso",
   description: "Expediente para cerrar un trato con la seña retenida.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#f4f1ea",
 };
 
 export default function RootLayout({

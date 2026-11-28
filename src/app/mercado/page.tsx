@@ -34,7 +34,9 @@ export default function MarketPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-quiet">Mercado</p>
-          <h1 className="mt-2 font-headline text-3xl font-semibold tracking-tight">Productos publicados</h1>
+          <h1 className="mt-2 font-headline text-[1.7rem] font-semibold tracking-tight sm:text-3xl">
+            Productos publicados
+          </h1>
           <p className="mt-2 max-w-xl text-[16px] leading-7 text-muted">
             El comprador puede mirar sin reservar. La seña se pide solo si quiere cerrar el trato.
           </p>
@@ -43,7 +45,7 @@ export default function MarketPage() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Buscar casa, producto o vendedor"
-          className="w-full max-w-xs border border-line bg-card px-3 py-3 text-[15px] outline-none focus:border-forest sm:w-72"
+          className="w-full border border-line bg-card px-3 py-3 text-[16px] outline-none focus:border-forest sm:max-w-xs sm:text-[15px]"
         />
       </div>
 
@@ -75,6 +77,7 @@ export default function MarketPage() {
               <p className="mt-4 font-headline text-2xl font-semibold tabular-nums">
                 {money.format(ficha.priceBs)} Bs
               </p>
+              <p className="mt-1 text-sm font-medium text-amber-ink">Seña {ficha.depositUsdc} USDC</p>
               <p className="mt-2 text-sm text-muted">Vendedor verificado: {ficha.sellerName}</p>
             </Link>
           </li>

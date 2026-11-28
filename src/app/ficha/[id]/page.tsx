@@ -58,12 +58,14 @@ export default function FichaPage() {
           </div>
         )}
         <div className="p-6 sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
+            <div className="min-w-0">
               <span className="bg-forest-soft px-2.5 py-1 text-[12px] font-medium text-forest-ink">
                 {label(ficha.status)}
               </span>
-              <h1 className="mt-3 font-headline text-3xl font-semibold tracking-tight">{ficha.title}</h1>
+              <h1 className="mt-3 font-headline text-[1.7rem] font-semibold tracking-tight sm:text-3xl">
+                {ficha.title}
+              </h1>
               <p className="mt-2 text-[16px] text-muted">{ficha.detail}</p>
             </div>
             <p className="font-headline text-3xl font-semibold tabular-nums">
@@ -78,7 +80,7 @@ export default function FichaPage() {
               buyerReady ? (
                 <Link
                   href={`/pagar/${ficha.id}`}
-                  className="inline-flex bg-forest px-6 py-3.5 text-[15px] font-semibold text-white"
+                  className="inline-flex w-full items-center justify-center bg-forest px-6 py-3.5 text-[15px] font-semibold text-white sm:w-auto"
                 >
                   Reservar con seña
                 </Link>
@@ -86,7 +88,7 @@ export default function FichaPage() {
                 <button
                   type="button"
                   onClick={() => router.push(`/identidad?rol=comprador&ficha=${ficha.id}`)}
-                  className="bg-forest px-6 py-3.5 text-[15px] font-semibold text-white"
+                  className="w-full bg-forest px-6 py-3.5 text-[15px] font-semibold text-white sm:w-auto"
                 >
                   Verificar carnet para reservar
                 </button>
@@ -94,7 +96,7 @@ export default function FichaPage() {
             ) : (
               <Link
                 href={`/expediente/${ficha.id}`}
-                className="inline-flex border border-line px-6 py-3.5 text-[15px] font-semibold"
+                className="inline-flex w-full items-center justify-center border border-line px-6 py-3.5 text-[15px] font-semibold sm:w-auto"
               >
                 Ver el expediente
               </Link>
@@ -133,12 +135,12 @@ function Share({ title, deposit }: { title: string; deposit: number }) {
       <p className="mt-1 text-sm leading-6 text-muted">
         El producto ya está en el mercado de Oso. Este enlace es por si quieres pasarlo por WhatsApp o Facebook.
       </p>
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
         <a
           href={whatsapp}
           target="_blank"
           rel="noreferrer"
-          className="border border-line px-4 py-2.5 text-sm font-semibold"
+          className="inline-flex min-h-11 items-center justify-center border border-line px-4 py-2.5 text-sm font-semibold"
         >
           WhatsApp
         </a>
@@ -146,11 +148,15 @@ function Share({ title, deposit }: { title: string; deposit: number }) {
           href={facebook}
           target="_blank"
           rel="noreferrer"
-          className="border border-line px-4 py-2.5 text-sm font-semibold"
+          className="inline-flex min-h-11 items-center justify-center border border-line px-4 py-2.5 text-sm font-semibold"
         >
           Facebook
         </a>
-        <button type="button" onClick={copy} className="border border-line px-4 py-2.5 text-sm font-semibold">
+        <button
+          type="button"
+          onClick={copy}
+          className="inline-flex min-h-11 items-center justify-center border border-line px-4 py-2.5 text-sm font-semibold"
+        >
           {copied ? "Enlace copiado" : "Copiar enlace"}
         </button>
       </div>

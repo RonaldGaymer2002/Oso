@@ -34,7 +34,9 @@ export default function PublishPage() {
   return (
     <Shell width="max-w-5xl">
       <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-quiet">Vendedor</p>
-      <h1 className="mt-2 font-headline text-3xl font-semibold tracking-tight">Publica el trato</h1>
+      <h1 className="mt-2 font-headline text-[1.7rem] font-semibold tracking-tight sm:text-3xl">
+        Publica el trato
+      </h1>
       <p className="mt-2 max-w-xl text-[16px] leading-7 text-muted">
         Puedes cargarlo aquí, sin redes. Si ya está en Instagram o Facebook, pega el enlace.
       </p>
@@ -112,7 +114,7 @@ export default function PublishPage() {
           <button
             type="submit"
             disabled={pending !== ""}
-            className="mt-6 bg-forest px-6 py-3.5 text-[15px] font-semibold text-white disabled:opacity-60"
+            className="mt-6 w-full bg-forest px-6 py-3.5 text-[15px] font-semibold text-white disabled:opacity-60 sm:w-auto"
           >
             {pending === "directo" ? "Publicando…" : "Publicar en Oso"}
           </button>
@@ -141,12 +143,12 @@ export default function PublishPage() {
           <button
             type="submit"
             disabled={pending !== ""}
-            className="mt-6 border border-ink bg-card px-6 py-3.5 text-[15px] font-semibold disabled:opacity-60"
+            className="mt-6 w-full border border-ink bg-card px-6 py-3.5 text-[15px] font-semibold disabled:opacity-60 sm:w-auto"
           >
             {pending === "enlace" ? "Leyendo…" : "Crear ficha"}
           </button>
           <p className="mt-4 text-sm leading-6 text-muted">
-            Si la red no deja leerla, usa el formulario de la izquierda.
+            Si la red no deja leerla, completa el formulario En Oso.
           </p>
         </form>
       </div>

@@ -3,7 +3,9 @@ import path from "path";
 import { DatabaseSync } from "node:sqlite";
 import type { Ficha, Person, Store } from "./types";
 
-const file = path.join(process.cwd(), "data", "oso.db");
+const file = process.env.VERCEL
+  ? path.join("/tmp", "oso.db")
+  : path.join(process.cwd(), "data", "oso.db");
 
 let database: DatabaseSync | null = null;
 let chain: Promise<unknown> = Promise.resolve();

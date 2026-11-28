@@ -28,6 +28,7 @@ export async function setPersonCookie(id: string) {
   jar.set(COOKIE, id, {
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 24 * 14,
   });
