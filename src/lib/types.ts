@@ -28,6 +28,8 @@ export type Ficha = {
   sellerName: string;
   buyerId: string;
   buyerName: string;
+  buyerWallet: string;
+  paymentTx: string;
   status: DealStatus;
   createdAt: string;
 };

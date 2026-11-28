@@ -40,20 +40,49 @@ function db() {
       sellerName TEXT NOT NULL,
       buyerId TEXT NOT NULL,
       buyerName TEXT NOT NULL,
+      buyerWallet TEXT NOT NULL DEFAULT '',
+      paymentTx TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL,
       createdAt TEXT NOT NULL
     );
   `);
+  migrate(database);
   const count = database.prepare("SELECT COUNT(*) AS total FROM fichas").all()[0];
   if (Number(count?.total ?? 0) === 0) importJson(database);
   return database;
 }
 
+// Las bases creadas antes del pago en Solana no traen las dos columnas nuevas.
+function migrate(connection: DatabaseSync) {
+  const columns = connection
+    .prepare("PRAGMA table_info(fichas)")
+    .all()
+    .map((row) => String(row.name));
+  for (const column of ["buyerWallet", "paymentTx"]) {
+    if (columns.includes(column)) continue;
+    connection.exec(`ALTER TABLE fichas ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+  }
+}
+
+// Un store.json anterior al pago en Solana no tiene wallet ni firma.
+type LegacyFicha = Omit<Ficha, "buyerWallet" | "paymentTx"> &
+  Partial<Pick<Ficha, "buyerWallet" | "paymentTx">>;
+
 function importJson(connection: DatabaseSync) {
   const legacy = path.join(process.cwd(), "data", "store.json");
   if (!fs.existsSync(legacy)) return;
-  const parsed = JSON.parse(fs.readFileSync(legacy, "utf8")) as Store;
-  writeInto(connection, parsed);
+  const parsed = JSON.parse(fs.readFileSync(legacy, "utf8")) as {
+    people: Person[];
+    fichas: LegacyFicha[];
+  };
+  writeInto(connection, {
+    people: parsed.people ?? [],
+    fichas: (parsed.fichas ?? []).map((ficha) => ({
+      ...ficha,
+      buyerWallet: ficha.buyerWallet ?? "",
+      paymentTx: ficha.paymentTx ?? "",
+    })),
+  });
 }
 
 function read(): Store {
@@ -91,6 +120,8 @@ function read(): Store {
         sellerName: String(row.sellerName),
         buyerId: String(row.buyerId),
         buyerName: String(row.buyerName),
+        buyerWallet: String(row.buyerWallet ?? ""),
+        paymentTx: String(row.paymentTx ?? ""),
         status: row.status as Ficha["status"],
         createdAt: String(row.createdAt),
       }),
@@ -110,8 +141,8 @@ function writeInto(connection: DatabaseSync, store: Store) {
   );
   const insertFicha = connection.prepare(
     `INSERT INTO fichas
-      (id, code, title, detail, priceBs, depositUsdc, origin, url, imageUrl, sellerId, sellerName, buyerId, buyerName, status, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, code, title, detail, priceBs, depositUsdc, origin, url, imageUrl, sellerId, sellerName, buyerId, buyerName, buyerWallet, paymentTx, status, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   connection.exec("BEGIN");
   try {
@@ -145,6 +176,8 @@ function writeInto(connection: DatabaseSync, store: Store) {
         ficha.sellerName,
         ficha.buyerId,
         ficha.buyerName,
+        ficha.buyerWallet,
+        ficha.paymentTx,
         ficha.status,
         ficha.createdAt,
       );
