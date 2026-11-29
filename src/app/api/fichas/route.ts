@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { chooseDepositUsdc, mentionsUsd, readPriceBs, readTitle } from "@/lib/listing";
 import { notifyN8n } from "@/lib/n8n";
 import { currentPerson } from "@/lib/session";
 import { readStore, updateStore } from "@/lib/store";
@@ -43,15 +44,9 @@ async function readListing(url: string) {
     markdown?: string;
   };
   const markdown = payload.data?.markdown ?? payload.markdown ?? "";
-  const title = markdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
-  // Bolivia escribe la moneda adelante: "Bs23.499,00", "Bs. 1.200", "Bs 850".
-  // El punto separa miles y la coma los centavos, que quedan fuera de la captura.
-  // Se acepta el otro orden, "1200 Bs", que también se ve en los anuncios.
-  const priceMatch = markdown.match(
-    /\bbs\.?\s*(\d{1,3}(?:\.\d{3})+|\d{3,7})(?:,\d{2})?|(\d{1,3}(?:\.\d{3})+|\d{3,7})(?:,\d{2})?\s*bs\b/i,
-  );
-  const price = priceMatch?.[1] ?? priceMatch?.[2];
-  if (!title || !price) {
+  const title = readTitle(markdown);
+  const priceBs = readPriceBs(markdown);
+  if (!title || priceBs === undefined) {
     // Firecrawl trajo la página, pero el título sale de un encabezado "# " y el
     // precio de un número junto a "Bs". Sin eso no hay ficha que armar, así
     // que dejamos dicho qué llegó y qué faltó.
@@ -61,7 +56,7 @@ async function readListing(url: string) {
         url,
         caracteres: markdown.length,
         titulo: title ?? null,
-        precioBs: price ?? null,
+        precioBs: priceBs ?? null,
         inicio: markdown.slice(0, 200),
       }),
     );
@@ -69,10 +64,25 @@ async function readListing(url: string) {
   return {
     titulo: title,
     detalle: "Publicación leída",
-    precioBs: price ? Number(price.replace(/\./g, "")) : undefined,
-    senaUsdc: 50,
+    precioBs: priceBs,
     imageUrl: "",
+    enDolares: mentionsUsd(markdown),
   };
+}
+
+/**
+ * Por qué el enlace no alcanzó. Firecrawl puede haber traído la página
+ * entera y faltar solo el precio en Bs, que es lo que pasa con casi todos
+ * los inmuebles y autos bolivianos: van en $us. Decirle "no pude leer esa
+ * publicación" al vendedor de una casa en dólares lo manda a revisar el
+ * enlace, cuando el enlace estaba bien.
+ */
+function explainListingGap(title: string, enDolares: boolean): string {
+  if (!title) return "No pude leer esa publicación. Complétala en Oso, sin el enlace.";
+  if (enDolares) {
+    return `Leí «${title}», pero el precio está en dólares y Oso lleva el de referencia en Bs. Complétalo en Oso, sin el enlace.`;
+  }
+  return `Leí «${title}», pero no encontré el precio en Bs. Complétalo en Oso, sin el enlace.`;
 }
 
 export async function POST(request: Request) {
@@ -110,14 +120,12 @@ export async function POST(request: Request) {
     title = read?.titulo?.trim() || title;
     detail = read?.detalle?.trim() || detail || "Publicación";
     priceBs = read?.precioBs || priceBs;
-    depositUsdc = read?.senaUsdc || depositUsdc || 50;
+    // La sena la elige el vendedor; no hay nada que leer de la pagina.
+    depositUsdc = chooseDepositUsdc(depositUsdc);
     imageUrl = read?.imageUrl || imageUrl;
     if (!title || !priceBs) {
       return NextResponse.json(
-        {
-          ok: false,
-          reason: "No pude leer esa publicación. Complétala en Oso, sin el enlace.",
-        },
+        { ok: false, reason: explainListingGap(title, read?.enDolares ?? false) },
         { status: 422 },
       );
     }

@@ -220,9 +220,17 @@ si el cobro cae en Stellar, no cuenta.
 | Variable | Para qué sirve |
 | --- | --- |
 | `NEXT_PUBLIC_POLLAR_API_KEY` | Clave pública de la app en el panel de Pollar. Sin ella el sitio abre igual y la página de pago avisa «Pollar no está configurado». |
+| `POLLAR_SECRET_KEY` | La secreta de esa misma app, para cuando el servidor llame a la API de Pollar. **Sin prefijo `NEXT_PUBLIC_`**: ese prefijo la hornearía en el bundle del navegador. Hoy no la lee ninguna línea de código. |
 | `NEXT_PUBLIC_SOLANA_USDC_MINT` | Mint de USDC en devnet. El de Circle es `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`. |
-| `NEXT_PUBLIC_OSO_ESCROW_ADDRESS` | Dirección que recibe la seña. Hoy es una wallet devnet del equipo; la va a definir el programa en Rust. |
+| `NEXT_PUBLIC_OSO_ESCROW_ADDRESS` | Dirección que recibe la seña: el **PDA de la bóveda** del programa en Rust, `DD1KxkwyHKXMAV2A2NGtLfQpx2xqLGazDH8cTf22Wq8v`. Va el PDA y no su cuenta de USDC, porque `src/lib/solana.ts` agrupa los saldos por dueño. |
 | `SOLANA_RPC_URL` | RPC con el que el servidor verifica el pago. Por defecto `https://api.devnet.solana.com`. |
+| `NEXT_PUBLIC_OSO_ESCROW_DESTINATION` | Normalmente vacía. Solo si Pollar se niega a mandar a un PDA: acá va la cuenta de token ya derivada, y `NEXT_PUBLIC_OSO_ESCROW_ADDRESS` se queda con el PDA. Una sola variable no sirve para las dos cosas, porque la verificación agrupa por dueño. |
+| `OSO_AUTHORITY_ADDRESS` | Dirección pública de la **autoridad operativa**: la wallet con la que el backend firma las operaciones de custodia. El programa en Rust la guarda al inicializar la bóveda y la reconoce para emitir credenciales, registrar depósitos, liberar señas y autorizar devoluciones. Es una cuenta distinta de la que desplegó el programa y de las wallets de Pollar. |
+| `OSO_AUTHORITY_SECRET_KEY` | La privada de esa misma wallet, en base58. **Sin prefijo `NEXT_PUBLIC_`**: nunca sale del servidor. Se genera con `scripts/gen-authority.mjs`, que la deja en `.env.local` y respaldada en `~/.config/solana/oso-authority-devnet.json`. |
+
+**Qué de esto va a Vercel.** Las tres `NEXT_PUBLIC_*` y `SOLANA_RPC_URL` no son secretas —el prefijo `NEXT_PUBLIC_` significa justamente que viajan en el bundle que descarga cualquier visitante— así que se pegan tal cual en *Settings > Environment Variables*. `FIRECRAWL_API_KEY` sí es secreta y hace falta: sin ella, publicar por enlace no funciona en el sitio desplegado.
+
+`OSO_AUTHORITY_SECRET_KEY` **no la suban todavía.** Hoy no la lee ninguna línea de código, así que ponerla en el entorno de deploy es exposición sin beneficio. Va el día que el backend firme instrucciones del programa en Rust.
 
 Las tres primeras llevan el prefijo `NEXT_PUBLIC_` porque el navegador también las
 necesita. En Pollar, «testnet» equivale a devnet en Solana.
@@ -321,3 +329,15 @@ Datos de prueba, sin complemento: Carlos Mendoza, carnet `4829156`, nacimiento `
 ### Compañero 2: programa en Rust
 
 Programa propio con Anchor, Pinocchio o Rust, desplegado al menos en devnet. Escriban la dirección del programa en este README. El programa retiene la seña y la suelta o la devuelve. En la cadena van la wallet, el nivel y el vencimiento. El número de carnet no va a la cadena, ni como hash. La web todavía no llama a ningún programa: dejen la instrucción lista para que el pago de Pollar la use.
+
+> **Direcciones en devnet, leídas de la cadena el 29 de noviembre de 2026.** Las puso acá el compañero 1 al configurar el cobro; corríjanlas si vuelven a desplegar.
+>
+> | Qué | Dirección |
+> | --- | --- |
+> | Programa | `HwctrQUL3CdnQNT7fxhVHq8EoNcqLvQWnaboAWzmJCdN` |
+> | PDA de la bóveda | `DD1KxkwyHKXMAV2A2NGtLfQpx2xqLGazDH8cTf22Wq8v` — 48 bytes de estado, dueño el programa |
+> | Cuenta de USDC de la bóveda | `9599Jv6sVHos7gLSKaHHNfnZ4mbwkM5Ykm39u6qeWo8M` — la ATA canónica de ese PDA |
+>
+> **Lo que falta para cerrar la custodia.** Hoy la seña **entra** de verdad: el navegador cobra con Pollar y `src/lib/solana.ts` confirma en la cadena que el saldo de USDC del PDA subió exactamente el monto. Pero no sale: el programa no se entera del depósito, y `/api/fichas/[id]/cerrar` solo pasa la ficha a `cumplida` o `devuelta` en SQLite. Los USDC se quedan en el PDA.
+>
+> Para conectarlo hace falta la interfaz de sus instrucciones: el IDL de Anchor, o los discriminadores y la lista de cuentas de cada una (registrar depósito, liberar seña, autorizar devolución). Con eso el backend las firma con `OSO_AUTHORITY_SECRET_KEY`, la autoridad operativa que ya está generada y que todavía no usa ninguna línea de código.
