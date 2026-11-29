@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { chooseDepositUsdc, readPriceBs, readTitle } from "@/lib/listing";
+import { chooseDepositUsdc, mentionsUsd, readPriceBs, readTitle } from "@/lib/listing";
 import { notifyN8n } from "@/lib/n8n";
 import { currentPerson } from "@/lib/session";
 import { readStore, updateStore } from "@/lib/store";
@@ -66,7 +66,23 @@ async function readListing(url: string) {
     detalle: "Publicación leída",
     precioBs: priceBs,
     imageUrl: "",
+    enDolares: mentionsUsd(markdown),
   };
+}
+
+/**
+ * Por qué el enlace no alcanzó. Firecrawl puede haber traído la página
+ * entera y faltar solo el precio en Bs, que es lo que pasa con casi todos
+ * los inmuebles y autos bolivianos: van en $us. Decirle "no pude leer esa
+ * publicación" al vendedor de una casa en dólares lo manda a revisar el
+ * enlace, cuando el enlace estaba bien.
+ */
+function explainListingGap(title: string, enDolares: boolean): string {
+  if (!title) return "No pude leer esa publicación. Complétala en Oso, sin el enlace.";
+  if (enDolares) {
+    return `Leí «${title}», pero el precio está en dólares y Oso lleva el de referencia en Bs. Complétalo en Oso, sin el enlace.`;
+  }
+  return `Leí «${title}», pero no encontré el precio en Bs. Complétalo en Oso, sin el enlace.`;
 }
 
 export async function POST(request: Request) {
@@ -109,10 +125,7 @@ export async function POST(request: Request) {
     imageUrl = read?.imageUrl || imageUrl;
     if (!title || !priceBs) {
       return NextResponse.json(
-        {
-          ok: false,
-          reason: "No pude leer esa publicación. Complétala en Oso, sin el enlace.",
-        },
+        { ok: false, reason: explainListingGap(title, read?.enDolares ?? false) },
         { status: 422 },
       );
     }

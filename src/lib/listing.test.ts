@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { chooseDepositUsdc, DEFAULT_DEPOSIT_USDC, readPriceBs, readTitle } from "./listing";
+import {
+  chooseDepositUsdc,
+  DEFAULT_DEPOSIT_USDC,
+  mentionsUsd,
+  readPriceBs,
+  readTitle,
+} from "./listing";
 
 describe("readTitle", () => {
   it("toma el primer encabezado de nivel uno", () => {
@@ -79,6 +85,36 @@ describe("readPriceBs sobre un fragmento real de multicenter.com", () => {
   it("saca titulo y precio como los guardo la app", () => {
     expect(readTitle(real)).toBe("Maquina de Panini");
     expect(readPriceBs(real)).toBe(359);
+  });
+});
+
+describe("mentionsUsd, para explicarle al vendedor por que no hay precio en Bs", () => {
+  // Fragmento real de loscachis.com: el vendedor escribe su propio tipo de
+  // cambio, porque el oficial y el paralelo no coinciden.
+  it("reconoce $us 130000 t/c 7, como lo escriben los inmuebles", () => {
+    expect(mentionsUsd("precio: $us 130000 t/c 7")).toBe(true);
+  });
+
+  it("reconoce US$ delante y detras del monto", () => {
+    expect(mentionsUsd("Vendo en US$ 4.500")).toBe(true);
+    expect(mentionsUsd("Vendo en 4500 US$")).toBe(true);
+  });
+
+  it("reconoce USD escrito con letras", () => {
+    expect(mentionsUsd("Precio USD 1.200 negociable")).toBe(true);
+  });
+
+  it("reconoce el signo solo cuando lo sigue un monto", () => {
+    expect(mentionsUsd("Sale $ 130.000")).toBe(true);
+  });
+
+  it("no se activa en una publicacion en bolivianos", () => {
+    expect(mentionsUsd("Televisor Bs23.499,00 en Santa Cruz")).toBe(false);
+  });
+
+  it("no se activa con el markdown vacio ni sin moneda", () => {
+    expect(mentionsUsd("")).toBe(false);
+    expect(mentionsUsd("Radiador para Renault Oroch, poco uso")).toBe(false);
   });
 });
 

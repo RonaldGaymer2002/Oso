@@ -24,6 +24,22 @@ export function readPriceBs(markdown: string): number | undefined {
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+/**
+ * Si la publicación habla en dólares. En Bolivia los inmuebles y los autos se
+ * anuncian casi siempre en $us, muchas veces con el tipo de cambio que pone el
+ * propio vendedor ("$us 130000 t/c 7"), porque el oficial y el paralelo no
+ * coinciden. Oso no convierte: una tasa fija en el código daría un precio que
+ * ni el vendedor ni la compradora reconocen, y el precio de referencia es lo
+ * que ancla la disputa. Solo sirve para decirle al vendedor por qué su enlace
+ * no alcanzó, en vez de hacerle creer que Oso no pudo entrar a la página.
+ *
+ * Detecta la moneda, no el monto: un error acá cambia un mensaje, mientras que
+ * un regex que extrae mal un número cambia la plata en juego.
+ */
+export function mentionsUsd(markdown: string): boolean {
+  return /\$\s*us|us\s*\$|\busd\b|\$\.?\s*\d{3}/i.test(markdown);
+}
+
 /** La seña por defecto, cuando el vendedor no eligió una. */
 export const DEFAULT_DEPOSIT_USDC = 50;
 
