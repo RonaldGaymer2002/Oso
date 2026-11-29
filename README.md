@@ -223,6 +223,7 @@ si el cobro cae en Stellar, no cuenta.
 | `NEXT_PUBLIC_SOLANA_USDC_MINT` | Mint de USDC en devnet. El de Circle es `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`. |
 | `NEXT_PUBLIC_OSO_ESCROW_ADDRESS` | Dirección que recibe la seña: el **PDA de la bóveda** del programa en Rust, `DD1KxkwyHKXMAV2A2NGtLfQpx2xqLGazDH8cTf22Wq8v`. Va el PDA y no su cuenta de USDC, porque `src/lib/solana.ts` agrupa los saldos por dueño. |
 | `SOLANA_RPC_URL` | RPC con el que el servidor verifica el pago. Por defecto `https://api.devnet.solana.com`. |
+| `NEXT_PUBLIC_OSO_ESCROW_DESTINATION` | Normalmente vacía. Solo si Pollar se niega a mandar a un PDA: acá va la cuenta de token ya derivada, y `NEXT_PUBLIC_OSO_ESCROW_ADDRESS` se queda con el PDA. Una sola variable no sirve para las dos cosas, porque la verificación agrupa por dueño. |
 | `OSO_AUTHORITY_ADDRESS` | Dirección pública de la **autoridad operativa**: la wallet con la que el backend firma las operaciones de custodia. El programa en Rust la guarda al inicializar la bóveda y la reconoce para emitir credenciales, registrar depósitos, liberar señas y autorizar devoluciones. Es una cuenta distinta de la que desplegó el programa y de las wallets de Pollar. |
 | `OSO_AUTHORITY_SECRET_KEY` | La privada de esa misma wallet, en base58. **Sin prefijo `NEXT_PUBLIC_`**: nunca sale del servidor. Se genera con `scripts/gen-authority.mjs`, que la deja en `.env.local` y respaldada en `~/.config/solana/oso-authority-devnet.json`. |
 

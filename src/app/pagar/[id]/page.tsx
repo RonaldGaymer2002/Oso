@@ -12,6 +12,20 @@ import { usdcBaseUnits } from "@/lib/usdc";
 const escrow = process.env.NEXT_PUBLIC_OSO_ESCROW_ADDRESS ?? "";
 const mint = process.env.NEXT_PUBLIC_SOLANA_USDC_MINT ?? "";
 
+/**
+ * A dónde le decimos a Pollar que mande. Casi siempre es la bóveda misma, y
+ * por eso cae en `escrow`.
+ *
+ * Se separa por un caso concreto: la bóveda es un PDA, una dirección fuera de
+ * la curva que no tiene clave privada, y un SDK puede negarse a derivarle la
+ * cuenta de token. Ahí hay que darle la cuenta ya derivada. Pero la
+ * verificación del servidor no puede seguirlo: agrupa los saldos por **dueño**,
+ * y el dueño de esa cuenta es el PDA. Si una sola variable hiciera las dos
+ * cosas, apuntarla a la cuenta de token cobraría la seña y después diría que
+ * el pago no llegó a la bóveda, con la plata ya fuera de la wallet.
+ */
+const destination = process.env.NEXT_PUBLIC_OSO_ESCROW_DESTINATION || escrow;
+
 type Pollar = ReturnType<typeof usePollar>;
 type Stage = "idle" | "paying" | "confirming";
 
@@ -81,7 +95,7 @@ function PayScreen({ pollar }: { pollar: Pollar | null }) {
     try {
       outcome = await pollar.sendPayment({
         chain: "SOLANA",
-        destination: escrow,
+        destination,
         amount: usdcBaseUnits(ficha.depositUsdc).toString(),
         mint,
       });
