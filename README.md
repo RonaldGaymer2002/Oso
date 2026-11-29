@@ -220,6 +220,7 @@ si el cobro cae en Stellar, no cuenta.
 | Variable | Para qué sirve |
 | --- | --- |
 | `NEXT_PUBLIC_POLLAR_API_KEY` | Clave pública de la app en el panel de Pollar. Sin ella el sitio abre igual y la página de pago avisa «Pollar no está configurado». |
+| `POLLAR_SECRET_KEY` | La secreta de esa misma app, para cuando el servidor llame a la API de Pollar. **Sin prefijo `NEXT_PUBLIC_`**: ese prefijo la hornearía en el bundle del navegador. Hoy no la lee ninguna línea de código. |
 | `NEXT_PUBLIC_SOLANA_USDC_MINT` | Mint de USDC en devnet. El de Circle es `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`. |
 | `NEXT_PUBLIC_OSO_ESCROW_ADDRESS` | Dirección que recibe la seña: el **PDA de la bóveda** del programa en Rust, `DD1KxkwyHKXMAV2A2NGtLfQpx2xqLGazDH8cTf22Wq8v`. Va el PDA y no su cuenta de USDC, porque `src/lib/solana.ts` agrupa los saldos por dueño. |
 | `SOLANA_RPC_URL` | RPC con el que el servidor verifica el pago. Por defecto `https://api.devnet.solana.com`. |
