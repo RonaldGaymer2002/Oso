@@ -64,4 +64,3 @@ console.log("Guardalo tambien en tu gestor de contrasenas: si se pierde, hay que
 console.log("reinicializar la boveda en el programa.");
 console.log("");
 console.log(`Ya quedo guardada en ${envLocal}`);
-console.log("Borra este script cuando termines: rm gen-authority.tmp.mjs");
